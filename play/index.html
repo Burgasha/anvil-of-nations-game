@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anvil of Nations</title>
+<style>
+@font-face { font-family: AnvilFont; src: url(fonts/Roboto-Regular.ttf); }
+@font-face { font-family: AnvilFont; font-weight: bold; src: url(fonts/Roboto-Bold.ttf); }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0c0f14; color: #f2e8d1; font: 17px/1.5 AnvilFont, sans-serif; }
+#game { display: block; width: 100vw; height: 100vh; outline: none; touch-action: none; }
+#wait { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 24px; background: radial-gradient(#263240, #0c0f14 70%); }
+#wait h1 { margin: 0; font-size: clamp(32px, 6vw, 64px); color: #ffcb68; letter-spacing: .02em; }
+#track { width: min(420px, 80vw); height: 14px; background: #05070a; border: 2px solid #8a6a35; border-radius: 9px; overflow: hidden; }
+#bar { width: 0; height: 100%; background: #e59b2c; transition: width .2s; }
+#wait p { margin: 0; max-width: 560px; }
+#full { position: fixed; right: 8px; top: 84px; padding: 6px 12px; border: 1px solid #8a6a35; border-radius: 6px; background: #17202bcc; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+#full:focus-visible { outline: 2px solid #ffcb68; }
+</style>
+</head>
+<body>
+<canvas id="game" tabindex="0" aria-label="Anvil of Nations"></canvas>
+<button id="full" hidden>Full screen</button>
+<div id="wait"><h1>Anvil of Nations</h1><div id="track"><div id="bar"></div></div><p id="note" role="status">Loading…</p></div>
+<script>
+"use strict";
+const canvas = document.getElementById("game"), note = document.getElementById("note"), bar = document.getElementById("bar"), wait = document.getElementById("wait"), full = document.getElementById("full");
+const fail = text => { wait.hidden = false; wait.style.display = "flex"; note.textContent = text; console.error("ANVIL: " + text); };
+window.addEventListener("error", e => fail("The game stopped: " + e.message));
+
+// ---------------------------------------------------------------- sound
+let audio = null, files = null, songs = [];
+const clips = [];
+function wake() {
+	if (!audio) {
+		audio = new AudioContext();
+		files.sounds.forEach((name, i) => { if (!name.startsWith("M_") && name !== "S_Wind") fetch("sound/" + name + ".mp3").then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b)).then(c => clips[i] = c); });
+	}
+	if (audio.state === "suspended") audio.resume();
+	for (const s of songs) if (s && s.wanted > 0 && s.player.paused) s.player.play().catch(() => {});
+}
+function fade(song, seconds, loud) {
+	song.wanted = loud;
+	clearInterval(song.timer);
+	const from = song.player.volume, start = performance.now();
+	song.timer = setInterval(() => {
+		const t = Math.min(1, (performance.now() - start) / (seconds * 1000));
+		song.player.volume = Math.max(0, Math.min(1, from + (loud - from) * t));
+		if (t === 1) { clearInterval(song.timer); if (loud === 0) song.player.pause(); }
+	}, 50);
+}
+
+// ---------------------------------------------------------------- the program calls these
+var Module = {
+	canvas,
+	print: t => console.log(t), printErr: t => console.log(t),
+	onAbort: t => fail("The game stopped. Reload the page to start again. (" + t + ")"),
+	playSound(i, loud, pitch) {
+		if (!audio || !clips[i]) return;
+		const s = audio.createBufferSource(), g = audio.createGain();
+		s.buffer = clips[i]; s.playbackRate.value = pitch; g.gain.value = loud; s.connect(g).connect(audio.destination); s.start();
+	},
+	startSong(i, loud) {
+		const player = new Audio("sound/" + files.sounds[i] + ".mp3");
+		player.loop = true; player.volume = 0;
+		songs.push({ player, wanted: loud, timer: 0 });
+		if (audio) player.play().catch(() => {});
+		return songs.length - 1;
+	},
+	fadeSong(i, seconds, loud) { fade(songs[i], seconds, loud); },
+	leave() { if (document.fullscreenElement) document.exitFullscreen(); location.reload(); },
+	engineReady() { load().catch(e => fail("Loading failed: " + e.message)); },
+};
+
+// ---------------------------------------------------------------- loading
+async function get(path) { const r = await fetch(path); if (!r.ok) throw new Error(path + " is missing"); return r; }
+async function image(path) { return createImageBitmap(await (await get(path)).blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" }); }
+
+async function load() {
+	if (!Module._web_start()) return fail("This browser can't show the game: WebGL 2 is missing. A current Chrome, Edge or Firefox on a computer works.");
+	files = await (await get("files.json")).json();
+	const total = files.packs.length + 3; let done = 0;
+	const step = p => p.then(v => { bar.style.width = 100 * ++done / total + "%"; return v; });
+	const packs = files.packs.map(n => step(get("art/" + n + ".pack").then(r => new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer())));
+	const layers = step(Promise.all(files.layers.map(n => image("art/" + n + ".webp"))));
+	const sheet = step(image("art/sheet.webp"));
+	const fonts = step(Promise.all([document.fonts.load("20px AnvilFont"), document.fonts.load("bold 20px AnvilFont")]));
+	for (const p of packs) {
+		const data = new Uint8Array(await p), at = Module._malloc(data.length + 1);
+		Module.HEAPU8.set(data, at); Module.HEAPU8[at + data.length] = 0;
+		Module._web_pack(at, data.length); Module._free(at);
+	}
+	Module.artLayers = await layers; Module.uiSheet = await sheet; await fonts;
+	files.sounds.forEach((n, i) => Module.ccall("web_add_sound", null, ["string", "number"], [n, i]));
+	size();
+	Module.ccall("web_open", null, ["string"], [location.search]);
+	wait.style.display = "none"; full.hidden = false; canvas.focus();
+}
+
+// ---------------------------------------------------------------- mouse and keyboard
+const dots = () => window.devicePixelRatio || 1;
+function size() {
+	const w = Math.round(innerWidth * dots()), h = Math.round(innerHeight * dots());
+	if (w && h && (canvas.width !== w || canvas.height !== h)) { canvas.width = w; canvas.height = h; Module._web_size(w, h); }
+}
+const names = { Digit0: "Zero", Digit1: "One", Digit2: "Two", Digit3: "Three", Digit4: "Four", Digit5: "Five", Digit6: "Six", Digit7: "Seven", Digit8: "Eight", Digit9: "Nine",
+	ArrowLeft: "Left", ArrowRight: "Right", ArrowUp: "Up", ArrowDown: "Down", ControlLeft: "LeftControl", ControlRight: "LeftControl", AltLeft: "LeftAlt", ShiftLeft: "LeftShift", ShiftRight: "LeftShift",
+	Enter: "Enter", NumpadEnter: "Enter", Escape: "Escape", Delete: "Delete", Backspace: "Delete", Period: "Period",
+	KeyG: "LeftControl" };	// the browser keeps Ctrl+number for itself, so G does the same
+const key = (name, down) => files && Module.ccall("web_key", null, ["string", "number"], [name, down]);
+const buttons = ["LeftMouseButton", "MiddleMouseButton", "RightMouseButton"];
+for (const [kind, down] of [["keydown", 1], ["keyup", 0]]) {
+	window.addEventListener(kind, e => {
+		const name = names[e.code] || (/^Key[A-Z]$/.test(e.code) ? e.code[3] : null);
+		if (!name || e.metaKey || e.target === full) return;
+		e.preventDefault(); wake2();
+		if (!e.repeat) key(name, down);
+	});
+}
+const wake2 = () => { if (files) wake(); };
+const move = (e, inside) => { if (files) Module._web_mouse(e.clientX * dots(), e.clientY * dots(), inside); };
+canvas.addEventListener("pointermove", e => move(e, 1));
+canvas.addEventListener("pointerleave", e => move(e, 0));
+canvas.addEventListener("pointerdown", e => { move(e, 1); canvas.setPointerCapture(e.pointerId); canvas.focus(); wake2(); });
+canvas.addEventListener("mousedown", e => { key(buttons[e.button] || "", 1); e.preventDefault(); });
+window.addEventListener("mouseup", e => key(buttons[e.button] || "", 0));
+canvas.addEventListener("contextmenu", e => e.preventDefault());
+canvas.addEventListener("wheel", e => { e.preventDefault(); if (files) Module._web_wheel(e.deltaY < 0 ? 1 : 0); }, { passive: false });
+window.addEventListener("blur", () => { if (files) Module._web_release(); });
+window.addEventListener("resize", () => { if (files) size(); });
+// Ctrl+W closes the tab, and W moves the camera
+window.addEventListener("beforeunload", e => { if (files && JSON.parse(Module.UTF8ToString(Module._web_state())).phase === 1) e.preventDefault(); });
+full.addEventListener("click", async () => {
+	if (document.fullscreenElement) await document.exitFullscreen();
+	else { await document.documentElement.requestFullscreen(); if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock().catch(() => {}); }
+	canvas.focus();
+});
+document.addEventListener("fullscreenchange", () => { full.hidden = !!document.fullscreenElement; });
+</script>
+<script async src="game.js"></script>
+</body>
+</html>

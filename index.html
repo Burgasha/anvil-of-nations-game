@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anvil of Nations</title>
+<meta name="description" content="A single-player fantasy strategy game where buildings rise and break apart piece by piece. Free, plays in the browser.">
+<meta property="og:title" content="Anvil of Nations">
+<meta property="og:description" content="Raise a stronghold. Break theirs. Free, plays in the browser.">
+<meta property="og:image" content="https://burgasha.github.io/anvil-of-nations-game/pictures/feudal.jpg">
+<link rel="icon" href="pictures/icon.png">
+<style>
+  :root { --night: #14201f; --panel: #1d2d2b; --cream: #f3ead7; --soft: #b9c4ba; --amber: #f2ab35; --teal: #2fb5ae; }
+  * { box-sizing: border-box; margin: 0; }
+  body { background: var(--night); color: var(--cream); font: 18px/1.6 "Segoe UI", system-ui, sans-serif; }
+  header { min-height: 88vh; display: grid; align-content: end; padding: 0 clamp(20px, 6vw, 96px) 64px;
+    background: linear-gradient(to top, var(--night) 4%, rgba(20,32,31,.72) 38%, rgba(20,32,31,.05) 75%), url(pictures/feudal.jpg) center / cover; }
+  h1 { font: 700 clamp(44px, 9vw, 104px)/1 Georgia, "Times New Roman", serif; color: var(--amber); text-wrap: balance; text-shadow: 0 3px 18px rgba(0,0,0,.6); }
+  h2 { font: 700 clamp(28px, 4vw, 42px)/1.15 Georgia, "Times New Roman", serif; margin-bottom: 14px; text-wrap: balance; }
+  h3 { font: 700 23px/1.2 Georgia, "Times New Roman", serif; }
+  header p { font-size: clamp(19px, 2.4vw, 25px); margin: 14px 0 28px; max-width: 34em; }
+  .get { display: inline-block; background: var(--amber); color: #241703; font-weight: 700; font-size: 21px; text-decoration: none; padding: 15px 32px; border-radius: 8px; border-bottom: 5px solid #a96a0c; }
+  .get:hover { background: #ffc25a; }
+  .get:focus-visible, a:focus-visible { outline: 3px solid var(--cream); outline-offset: 3px; }
+  small { display: block; color: var(--soft); font-size: 16px; margin-top: 14px; }
+  main { padding: 72px clamp(20px, 6vw, 96px); display: grid; gap: 88px; max-width: 1500px; margin: auto; }
+  .lead { max-width: 40em; }
+  .nations { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 28px; margin-top: 26px; }
+  figure { background: var(--panel); border-radius: 10px; overflow: hidden; }
+  img { display: block; width: 100%; height: auto; }
+  figcaption { padding: 18px 22px 22px; color: var(--soft); }
+  figcaption h3 { color: var(--cream); margin-bottom: 4px; }
+  .wide { margin-top: 26px; border-radius: 10px; }
+  ol { padding-left: 1.3em; max-width: 44em; } li { margin: 10px 0; } li::marker { color: var(--amber); font-weight: 700; }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 56px; }
+  table { border-collapse: collapse; width: 100%; } td { padding: 9px 12px 9px 0; border-bottom: 1px solid #33473f; vertical-align: top; } td:first-child { white-space: nowrap; color: var(--teal); font-weight: 600; }
+  footer { padding: 32px clamp(20px, 6vw, 96px) 48px; color: var(--soft); font-size: 16px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Anvil of Nations</h1>
+  <p>Raise a stronghold. Break theirs. A single-player strategy game where every building rises, and falls, piece by piece.</p>
+  <div><a class="get" href="play/">Play now</a>
+  <small>Free, nothing to install. For a computer with a mouse and keyboard, in Edge or Chrome. Loads about 26 MB. Not for phones.</small></div>
+</header>
+<main>
+  <section>
+    <h2>Four nations, three ages</h2>
+    <p class="lead">Gather, build and research your way from huts to marble and gold. Each age rebuilds your whole town and brings new units, up to siege engines that outrange every tower. Dark forests block the way, and light woods hide an ambush.</p>
+    <div class="nations">
+      <figure><img src="pictures/feudal.jpg" alt="Feudal town of white marble with teal roofs and gold" loading="lazy"><figcaption><h3>Feudal Realm</h3>Longbows that outrange every bow, and the strongest walls.</figcaption></figure>
+      <figure><img src="pictures/orc.jpg" alt="Orc town of black iron, bone and fire" loading="lazy"><figcaption><h3>Orc Horde</h3>Warriors who take a beating, and axes that bite deep.</figcaption></figure>
+      <figure><img src="pictures/desert.jpg" alt="Desert town of pale stone with violet domes" loading="lazy"><figcaption><h3>Desert Sultanate</h3>Quick guards, fast horn bows and the fastest riders of all.</figcaption></figure>
+      <figure><img src="pictures/elf.jpg" alt="Elven town of living wood with silver and blue leaf roofs" loading="lazy"><figcaption><h3>Elven Court</h3>Blade dancers who hit hardest, and archers who never pause.</figcaption></figure>
+    </div>
+  </section>
+  <section>
+    <h2>A new map every game</h2>
+    <p class="lead">Rivers with fords, coasts and lakes, always fair to both sides. Drakes, giant spiders and stone golems sit on the best finds. On the water you fish, or bring a warship.</p>
+    <img class="wide" src="pictures/water.jpg" alt="A great warship in front of a harbour" loading="lazy">
+  </section>
+  <section class="two">
+    <div>
+      <h2>Good to know</h2>
+      <ol>
+        <li>Press <b>Play now</b>, pick a nation and a difficulty, and go. <b>Easy</b> is a good first game.</li>
+        <li>The <b>Full screen</b> button is on the right.</li>
+        <li>If it isn't smooth, press <b>Esc</b> and choose <b>Medium</b> or <b>Low</b> graphics.</li>
+        <li>There is no saving yet. Closing or reloading the page ends your game.</li>
+        <li>Only tried in Edge so far. If something breaks in another browser, tell whoever sent you the link.</li>
+      </ol>
+    </div>
+    <div>
+      <h2>Controls</h2>
+      <table>
+        <tr><td>Left-click, drag</td><td>Select</td></tr>
+        <tr><td>Right-click</td><td>Move, gather, build, attack</td></tr>
+        <tr><td>G + right-click</td><td>Advance and fight on the way</td></tr>
+        <tr><td>WASD, wheel, Q / E</td><td>Move, zoom and turn the camera</td></tr>
+        <tr><td>1 to 9</td><td>Buttons in the bottom bar</td></tr>
+        <tr><td>Esc</td><td>Pause, menu, quit</td></tr>
+        <tr><td>K</td><td>All the controls</td></tr>
+      </table>
+    </div>
+  </section>
+</main>
+<footer>An early version by Burgasha: there is no saving yet, and the sounds and balance are still being worked on. The game uses the Roboto typeface, under the <a style="color:inherit" href="https://www.apache.org/licenses/LICENSE-2.0">Apache License 2.0</a>.</footer>
+</body>
+</html>
