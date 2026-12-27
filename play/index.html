@@ -34,12 +34,14 @@ const clips = [];
 function wake() {
 	if (!audio) {
 		audio = new AudioContext();
-		files.sounds.forEach((name, i) => { if (!name.startsWith("M_") && name !== "S_Wind") fetch("sound/" + name + ".mp3").then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b)).then(c => clips[i] = c); });
+		files.sounds.forEach((name, i) => { if (!name.startsWith("M_")) fetch("sound/" + name + ".mp3").then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b)).then(c => clips[i] = c); });
 	}
 	if (audio.state === "suspended") audio.resume();
 	for (const s of songs) if (s && s.wanted > 0 && s.player.paused) s.player.play().catch(() => {});
 }
+document.addEventListener("visibilitychange", () => { for (const s of songs) if (document.hidden) s.player.pause(); else if (audio && s.wanted > 0) s.player.play().catch(() => {}); });
 function fade(song, seconds, loud) {
+	if (loud > 0 && audio && song.player.paused && !document.hidden) song.player.play().catch(() => {});
 	song.wanted = loud;
 	clearInterval(song.timer);
 	const from = song.player.volume, start = performance.now();
