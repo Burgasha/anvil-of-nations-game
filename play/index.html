@@ -34,15 +34,17 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0c0f14; col
 </head>
 <body>
 <canvas id="game" tabindex="0" aria-label="Anvil of Nations"></canvas>
-<button id="full" hidden>Full screen</button>
-<button id="friends" hidden>Play with friends</button>
-<dialog id="meet" aria-labelledby="meettitle"><header><h2 id="meettitle">Play with friends</h2><button id="meetclose" type="button">Close</button></header><div id="meetbody"></div></dialog>
-<div id="wait"><h1>Anvil of Nations</h1><div id="track"><div id="bar"></div></div><p id="note" role="status">Loading…</p></div>
+<button id="full" data-say="Full screen" hidden>Full screen</button>
+<button id="friends" data-say="Play with friends" hidden>Play with friends</button>
+<dialog id="meet" aria-labelledby="meettitle"><header><h2 id="meettitle" data-say="Play with friends">Play with friends</h2><button id="meetclose" type="button" data-say="Close">Close</button></header><div id="meetbody"></div></dialog>
+<div id="wait"><h1>Anvil of Nations</h1><div id="track"><div id="bar"></div></div><p id="note" role="status" data-say="Loading…">Loading…</p></div>
+<script src="tongue.js"></script>
 <script>
 "use strict";
+Tongue.page();
 const canvas = document.getElementById("game"), note = document.getElementById("note"), bar = document.getElementById("bar"), wait = document.getElementById("wait"), full = document.getElementById("full");
 const fail = text => { wait.hidden = false; wait.style.display = "flex"; note.textContent = text; console.error("ANVIL: " + text); };
-window.addEventListener("error", e => fail("The game stopped: " + e.message));
+window.addEventListener("error", e => fail(Tongue.say("The game stopped: {}", e.message)));
 
 // ---------------------------------------------------------------- sound
 let audio = null, files = null, songs = [];
@@ -72,7 +74,7 @@ function fade(song, seconds, loud) {
 var Module = {
 	canvas,
 	print: t => console.log(t), printErr: t => console.log(t),
-	onAbort: t => fail("The game stopped. Reload the page to start again. (" + t + ")"),
+	onAbort: t => fail(Tongue.say("The game stopped. Reload the page to start again. ({})", t)),
 	playSound(i, loud, pitch) {
 		if (!audio || !clips[i]) return;
 		const s = audio.createBufferSource(), g = audio.createGain();
@@ -93,9 +95,9 @@ var Module = {
 			const at = Module._malloc(data.length + 1);
 			Module.HEAPU8.set(data, at); Module.HEAPU8[at + data.length] = 0;
 			Module.ccall("web_nation", null, ["string", "number", "number"], [name, at, data.length]); Module._free(at);
-		}).catch(e => fail("Loading failed: " + e.message));
+		}).catch(e => fail(Tongue.say("Loading failed: {}", e.message)));
 	},
-	engineReady() { load().catch(e => fail("Loading failed: " + e.message)); },
+	engineReady() { load().catch(e => fail(Tongue.say("Loading failed: {}", e.message))); },
 };
 
 // ---------------------------------------------------------------- loading
@@ -105,7 +107,9 @@ async function image(path) { return createImageBitmap(await (await get(path)).bl
 async function pack(name) { return new Uint8Array(await new Response((await get("art/" + name + ".pack")).body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()); }
 
 async function load() {
-	if (!Module._web_start()) return fail("This browser can't show the game: WebGL 2 is missing. A current Chrome, Edge or Firefox on a computer works.");
+	if (!Module._web_start()) return fail(Tongue.say("This browser can't show the game: WebGL 2 is missing. A current Chrome, Edge or Firefox on a computer works."));
+	// From here on the language in the game's menu counts
+	Tongue.running = true; note.removeAttribute("data-say"); Tongue.page(); setInterval(Tongue.page, 300);
 	files = await (await get("files.json")).json();
 	const total = files.packs.length + 3; let done = 0;
 	const step = p => p.then(v => { bar.style.width = 100 * ++done / total + "%"; return v; });

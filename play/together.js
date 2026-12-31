@@ -4,6 +4,7 @@
 // orders travel: guests send theirs to the host, who puts everybody's into numbered turns, ten a second. See AnvilTogether.h.
 // Whatever comes in was written by somebody else's computer, so it is checked before it is used, and names are only ever shown as text.
 const Together = (() => {
+	const tr = Tongue.say;
 	const $ = id => document.getElementById(id), box = $("meet"), open = $("friends");
 	const Leave = 11, Turn = 100, Silent = 12000, Slow = 90000, Behind = 30, Version = 1;
 	const Matches = [[0, "1 vs 1"], [3, "2 vs 2"], [4, "Free for all"]], Levels = ["Easy", "Normal", "Hard"];
@@ -33,9 +34,9 @@ const Together = (() => {
 	}
 	async function unwrap(text) {
 		const code = /ANVIL1-([\w-]{20,8000})/.exec(String(text).replace(/\s+/g, ""));
-		if (!code) throw new Error("That isn't an invite or an answer. Copy the whole text.");
+		if (!code) throw new Error(tr("That isn't an invite or an answer. Copy the whole text."));
 		try { return JSON.parse(new TextDecoder().decode(await strip(new DecompressionStream("deflate-raw"), Uint8Array.from(atob(code[1].replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0))))); }
-		catch (e) { throw new Error("A part of that text is missing. Copy the whole text."); }
+		catch (e) { throw new Error(tr("A part of that text is missing. Copy the whole text.")); }
 	}
 	/** Two versions of the game would not stay in step. */
 	async function version() {
@@ -85,17 +86,17 @@ const Together = (() => {
 			await s.way.pc.setLocalDescription(await s.way.pc.createOffer());
 			await gathered(s.way.pc);
 			s.text = location.origin + location.pathname + "#" + await wrap({ v: Version, b, id, name: me.name, sdp: s.way.pc.localDescription.sdp });
-		} catch (e) { s.way.close(); say("The invite could not be made: " + e.message); }
+		} catch (e) { s.way.close(); say(tr("The invite could not be made: {}", e.message)); }
 		draw();
 	}
 	async function accept(text) {
 		const a = await unwrap(text);
-		if (a.answer !== true) throw new Error("That is an invite. Here belongs the answer your friend sends back.");
+		if (a.answer !== true) throw new Error(tr("That is an invite. Here belongs the answer your friend sends back."));
 		const s = seats.find(x => x && !x.here && x.id === a.id);
-		if (!s) throw new Error("That answer belongs to another invite.");
-		if (a.b !== build) throw new Error("Your friend has another version of the game. Both of you should reload the page.");
-		if (s.way.pc.signalingState !== "have-local-offer") throw new Error("That answer has been used already.");
-		s.name = tidy(a.name) || "Friend"; s.joining = true;
+		if (!s) throw new Error(tr("That answer belongs to another invite."));
+		if (a.b !== build) throw new Error(tr("Your friend has another version of the game. Both of you should reload the page."));
+		if (s.way.pc.signalingState !== "have-local-offer") throw new Error(tr("That answer has been used already."));
+		s.name = tidy(a.name) || tr("Friend"); s.joining = true;
 		await s.way.pc.setRemoteDescription({ type: "answer", sdp: String(a.sdp) });
 		draw();
 	}
@@ -115,7 +116,7 @@ const Together = (() => {
 	function heard(s, m) {
 		if (m.t === "hi") {
 			if (m.b !== build) { s.way.send({ t: "no", why: "Your version of the game is another one. Reload the page, both of you." }); setTimeout(() => s.way.close(), 500); return; }
-			s.name = tidy(m.name) || s.name || "Friend"; s.here = true; s.joining = false;
+			s.name = tidy(m.name) || s.name || tr("Friend"); s.here = true; s.joining = false;
 			if (match) s.away = true; else pick(s, m.nation);
 			tellRoom(); draw();
 		}
@@ -163,7 +164,7 @@ const Together = (() => {
 			else if (s.ready === null && slow) { s.way.send({ t: "apart" }); away(s); }
 		}
 		const late = seats.filter(s => s && s.playing && s.ready === null);
-		if (late.length) return curtain("Waiting for " + late.map(s => s.name).join(" and ") + " to load the map…");
+		if (late.length) return curtain(tr("Waiting for {} to load the map…", late.map(s => s.name).join(tr(" and "))));
 		match.went = true; curtain(""); canvas.focus();
 		for (let i = 0; i < 3; ++i) turn();
 	}
@@ -180,7 +181,7 @@ const Together = (() => {
 			s.prints.delete(n); match.compared = (match.compared || 0) + 1;
 			if (match.prints.get(n) === p || !s.playing) continue;
 			console.error("ANVIL: out of step with a guest at turn " + n);
-			s.way.send({ t: "apart" }); away(s); tell(s.name + "'s game took another turn, and goes on without you");
+			s.way.send({ t: "apart" }); away(s); tell(tr("{}'s game took another turn, and goes on without you", s.name));
 		}
 		if (s.prints.size > 100) s.prints.clear();
 	}
@@ -188,12 +189,12 @@ const Together = (() => {
 	// ---------------------------------------------------------------- as guest
 	async function join(text) {
 		const i = await unwrap(text);
-		if (i.answer) throw new Error("That is an answer. It belongs to whoever sent you the invite.");
-		if (i.v !== Version || i.b !== await version()) throw new Error("Your friend has another version of the game. Both of you should reload the page.");
+		if (i.answer) throw new Error(tr("That is an answer. It belongs to whoever sent you the invite."));
+		if (i.v !== Version || i.b !== await version()) throw new Error(tr("Your friend has another version of the game. Both of you should reload the page."));
 		if (line) line.close();
 		role = "guest"; room = null;
 		const way = connect(m => { if (line === way) told(m); }, () => { if (line === way) dropped(); });
-		line = way; way.host = tidy(i.name) || "Your friend"; way.text = "";
+		line = way; way.host = tidy(i.name) || tr("Your friend"); way.text = "";
 		way.pc.ondatachannel = e => { way.use(e.channel); const hi = () => { way.send({ t: "hi", b: build, name: me.name, nation: me.nation }); draw(); }; if (e.channel.readyState === "open") hi(); else e.channel.onopen = hi; };
 		draw();
 		await way.pc.setRemoteDescription({ type: "offer", sdp: String(i.sdp) });
@@ -203,7 +204,7 @@ const Together = (() => {
 		draw();
 	}
 	function told(m) {
-		if (m.t === "no") { say(String(m.why).slice(0, 200)); return; }
+		if (m.t === "no") { say(tr(String(m.why).slice(0, 200))); return; }
 		if (m.t === "room") {
 			const s = m.set || {};
 			if (!Array.isArray(m.seats) || m.seats.length > 4 || !whole(m.you, 0, 3) || ![0, 3, 4].includes(s.match) || !whole(s.kind, 0, 9) || !whole(s.climate, 0, 3) || !whole(s.size, 0, 3) || !whole(s.level, 0, 2)) return;
@@ -218,34 +219,34 @@ const Together = (() => {
 		else if (!match || match.leads) return;
 		else if (m.t === "turn") {
 			// They come in order. A hole would mean that we no longer play the same match
-			if (!words(m.w) || m.n !== match.turn + 1) return alone("The connection lost a part of the match");
+			if (!words(m.w) || m.n !== match.turn + 1) return alone("The connection lost a part of the match. You go on against the computer");
 			if (!match.went) { match.went = true; curtain(""); canvas.focus(); }
 			match.turn = m.n; ints(Module._web_turn, m.w);
 			if (m.n % 5 === 0) line.send({ t: "ack", n: m.n - Module._web_waiting() });
 		}
-		else if (m.t === "apart") alone("Your game took another turn than your friends'");
-		else if (m.t === "end") alone(line.host + " has left");
+		else if (m.t === "apart") alone("Your game took another turn than your friends'. You go on against the computer");
+		else if (m.t === "end") alone("{} has left. You go on against the computer", line.host);
 	}
 	function dropped() {
 		const name = line.host; line = null; room = null;
-		if (match && !match.leads) alone("The connection to " + name + " is lost");
-		else if (!match) { role = ""; say("The connection to " + name + " is gone."); }
+		if (match && !match.leads) alone("The connection to {} is lost. You go on against the computer", name);
+		else if (!match) { role = ""; say(tr("The connection to {} is gone.", name)); }
 		draw();
 	}
 	/** Without the others the match goes on against computers, on this browser alone. */
-	function alone(why) {
+	function alone(why, who) {
 		if (!match || match.leads) return;
 		match.leads = true;
 		for (let i = 0; i < match.words[8]; ++i) if (i !== match.seat && match.words[10 + i * 2]) match.pending.push([Leave, match.words[9 + i * 2], 0, 0, 1, 0, 0, 0, 0, 0, 0]);
 		if (match.own !== null && !match.went) { match.went = true; curtain(""); }
-		tell(why + ". You go on against the computer");
+		tell(tr(why, who));
 	}
 
 	// ---------------------------------------------------------------- the match
 	function play(w, names) {
-		if (!ints(Module._web_agree, w)) { say("That match makes no sense."); return false; }
+		if (!ints(Module._web_agree, w)) { say(tr("That match makes no sense.")); return false; }
 		names.forEach((n, i) => ints(Module._web_name, letters(n), i));
-		hide(); curtain("Loading the map…");
+		hide(); curtain(tr("Loading the map…"));
 		return true;
 	}
 	const clock = () => {
@@ -262,7 +263,7 @@ const Together = (() => {
 		if (now - (match.last || 0) < Turn - 8 || Module._web_waiting() > 3) return;
 		// Whoever is far behind gets time to catch up
 		const slow = role === "host" ? seats.filter(s => s && s.playing && match.turn - s.ack > Behind) : [];
-		if (slow.length) { if (now - (match.told || 0) > 4000) { match.told = now; tell("Waiting for " + slow.map(s => s.name).join(" and ")); } return; }
+		if (slow.length) { if (now - (match.told || 0) > 4000) { match.told = now; tell(tr("Waiting for {}", slow.map(s => s.name).join(tr(" and ")))); } return; }
 		match.last = Math.max((match.last || now) + Turn, now - Turn);
 		turn();
 	};
@@ -274,23 +275,23 @@ const Together = (() => {
 	let trouble = "";
 	function say(text) { trouble = text; draw(); }
 	const attempt = work => async () => { trouble = ""; try { await work(); } catch (e) { say(e.message); } };
-	const button = (text, work, more) => el("button", Object.assign({ type: "button", textContent: text, onclick: attempt(work) }, more));
+	const button = (text, work, more) => el("button", Object.assign({ type: "button", textContent: tr(text), onclick: attempt(work) }, more));
 	function choose(label, list, now, work, more) {
 		const s = el("select", Object.assign({ onchange: () => work(+s.value) }, more));
 		for (const [v, t] of list) s.append(el("option", { value: v, textContent: t, selected: v === now }));
-		return el("label", {}, label, s);
+		return el("label", {}, label && tr(label), s);
 	}
-	const nations = taken => [[-1, "Any nation"], ...choices.nations.map((n, i) => [i, n]).filter(([i]) => !taken.includes(i))];
+	const nations = taken => [[-1, tr("Any nation")], ...choices.nations.map((n, i) => [i, n]).filter(([i]) => !taken.includes(i))];
 	function copy(text, label) {
-		const t = el("textarea", { readOnly: true, value: text, rows: 3, onfocus: () => t.select() }); t.setAttribute("aria-label", label);
-		const b = button("Copy", async () => { try { await navigator.clipboard.writeText(text); } catch (e) { t.select(); document.execCommand("copy"); } b.textContent = "Copied"; });
+		const t = el("textarea", { readOnly: true, value: text, rows: 3, onfocus: () => t.select() }); t.setAttribute("aria-label", tr(label));
+		const b = button("Copy", async () => { try { await navigator.clipboard.writeText(text); } catch (e) { t.select(); document.execCommand("copy"); } b.textContent = tr("Copied"); });
 		return el("div", { className: "line" }, t, b);
 	}
 	function paste(label, text, work) {
-		const t = el("textarea", { rows: 2, placeholder: label, id: "paste" }); t.setAttribute("aria-label", label);
+		const t = el("textarea", { rows: 2, placeholder: tr(label), id: "paste" }); t.setAttribute("aria-label", tr(label));
 		return el("div", { className: "line" }, t, button(text, () => work(t.value)));
 	}
-	const place = i => set.match === 3 ? (i < 2 ? "Your side" : "Other side") : set.match === 4 ? "Everyone for themselves" : i ? "Opponent" : "You";
+	const place = i => set.match === 3 ? (i < 2 ? tr("Your side") : tr("Other side")) : set.match === 4 ? tr("Everyone for themselves") : i ? tr("Opponent") : tr("You");
 	function draw() {
 		if (!box.open) return;
 		const p = $("meetbody"), at = document.activeElement && document.activeElement.id === "paste" ? $("paste").value : null, typed = $("paste") ? $("paste").value : "";
@@ -298,49 +299,49 @@ const Together = (() => {
 		if (trouble) p.append(el("p", { className: "trouble", role: "alert", textContent: trouble }));
 		if (!role) {
 			const n = el("input", { value: me.name, maxLength: 16, id: "myname", autocomplete: "off", oninput: () => { me.name = tidy(n.value); try { localStorage.setItem("anvil.name", me.name); } catch (e) {} } });
-			const named = work => async v => { if (!me.name) { n.focus(); throw new Error("Tell the others your name first."); } await work(v); };
-			p.append(el("label", {}, "Your name", n));
+			const named = work => async v => { if (!me.name) { n.focus(); throw new Error(tr("Tell the others your name first.")); } await work(v); };
+			p.append(el("label", {}, tr("Your name"), n));
 			const text = /ANVIL1-/.test(location.hash) ? location.hash.slice(1) : "";
-			if (text) p.append(el("p", { textContent: "You have been invited to a match." }), el("div", { className: "line" }, button("Join", () => named(join)(text), { className: "main" })));
-			p.append(el("h3", { textContent: "Host a match" }), el("p", { textContent: "You choose the map and invite up to three friends." }), el("div", { className: "line" }, button("Host a match", named(host), { className: text ? "" : "main" })));
-			if (!text) p.append(el("h3", { textContent: "Join a friend" }), paste("Paste the invite here", "Join", named(join)));
-			p.append(el("p", { className: "small", textContent: "Nobody needs an account. The browsers connect straight to each other, so everyone in a match can find out the others' internet address. Play with people you know." }));
+			if (text) p.append(el("p", { textContent: tr("You have been invited to a match.") }), el("div", { className: "line" }, button("Join", () => named(join)(text), { className: "main" })));
+			p.append(el("h3", { textContent: tr("Host a match") }), el("p", { textContent: tr("You choose the map and invite up to three friends.") }), el("div", { className: "line" }, button("Host a match", named(host), { className: text ? "" : "main" })));
+			if (!text) p.append(el("h3", { textContent: tr("Join a friend") }), paste("Paste the invite here", "Join", named(join)));
+			p.append(el("p", { className: "small", textContent: tr("Nobody needs an account. The browsers connect straight to each other, so everyone in a match can find out the others' internet address. Play with people you know.") }));
 		}
 		else if (role === "host") {
 			const change = (key, v) => { set[key] = v; if (key === "match") seats.slice(count()).forEach(s => { if (s) s.way.close(); }); tellRoom(); draw(); };
 			const list = l => l.map((t, i) => [i, t]);
-			p.append(el("div", { className: "grid" }, choose("Match", Matches, set.match, v => change("match", v), { id: "setmatch" }), choose("Map", list(choices.kinds), set.kind, v => change("kind", v)), choose("Size", list(choices.sizes), set.size, v => change("size", v)),
-				choose("Climate", list(choices.climates), set.climate, v => change("climate", v)), choose("Computers", list(Levels), set.level, v => change("level", v))));
+			p.append(el("div", { className: "grid" }, choose("Match", Matches.map(([v, n]) => [v, tr(n)]), set.match, v => change("match", v), { id: "setmatch" }), choose("Map", list(choices.kinds), set.kind, v => change("kind", v)), choose("Size", list(choices.sizes), set.size, v => change("size", v)),
+				choose("Climate", list(choices.climates), set.climate, v => change("climate", v)), choose("Computers", list(Levels.map(l => tr(l))), set.level, v => change("level", v))));
 			for (let i = 0; i < count(); ++i) {
 				const s = seats[i], row = el("div", { className: "seat" }, el("span", { className: "where", textContent: place(i) }));
-				if (s && s.us) row.append(el("b", { textContent: s.name }), choose("", nations(seats.filter(o => o && o !== s).map(o => o.nation)), s.nation, v => { s.nation = me.nation = v; tellRoom(); draw(); }, { ariaLabel: "Your nation" }));
-				else if (s && s.here) row.append(el("b", { textContent: s.name }), el("span", { textContent: s.away ? "still in a match" : s.nation < 0 ? "Any nation" : choices.nations[s.nation] }), button("Remove", () => s.way.close()));
+				if (s && s.us) row.append(el("b", { textContent: s.name }), choose("", nations(seats.filter(o => o && o !== s).map(o => o.nation)), s.nation, v => { s.nation = me.nation = v; tellRoom(); draw(); }, { ariaLabel: tr("Your nation") }));
+				else if (s && s.here) row.append(el("b", { textContent: s.name }), el("span", { textContent: s.away ? tr("still in a match") : s.nation < 0 ? tr("Any nation") : choices.nations[s.nation] }), button("Remove", () => s.way.close()));
 				else if (s) {
-					row.append(el("span", { textContent: s.joining ? "Connecting to " + s.name + "…" : s.text ? "1. Send this invite to your friend, by chat or mail" : "Making the invite…" }), button("Cancel", () => s.way.close()));
-					if (s.text && !s.joining) row.append(copy(s.text, "The invite"), el("span", { textContent: "2. Paste the answer that comes back. Keep this page open" }), paste("Paste the answer here", "Connect", accept));
+					row.append(el("span", { textContent: s.joining ? tr("Connecting to {}…", s.name) : s.text ? tr("1. Send this invite to your friend, by chat or mail") : tr("Making the invite…") }), button("Cancel", () => s.way.close()));
+					if (s.text && !s.joining) row.append(copy(s.text, "The invite"), el("span", { textContent: tr("2. Paste the answer that comes back. Keep this page open") }), paste("Paste the answer here", "Connect", accept));
 				}
-				else row.append(el("span", { textContent: i === 1 && set.match === 0 ? "Nobody yet" : "A computer" }), button("Invite a friend", () => invite(i), { disabled: seats.some(o => o && !o.here) }));
+				else row.append(el("span", { textContent: i === 1 && set.match === 0 ? tr("Nobody yet") : tr("A computer") }), button("Invite a friend", () => invite(i), { disabled: seats.some(o => o && !o.here) }));
 				p.append(row);
 			}
 			const wait = here().filter(s => s.away).map(s => s.name), many = here().length;
-			p.append(el("div", { className: "line end" }, el("span", { className: "small", textContent: many < 2 ? "Invite at least one friend." : wait.length ? "Still in the last match: " + wait.join(", ") : "" }), button("Start the match", start, { className: "main", id: "begin", disabled: many < 2 || wait.length > 0 })));
+			p.append(el("div", { className: "line end" }, el("span", { className: "small", textContent: many < 2 ? tr("Invite at least one friend.") : wait.length ? tr("Still in the last match: {}", wait.join(", ")) : "" }), button("Start the match", start, { className: "main", id: "begin", disabled: many < 2 || wait.length > 0 })));
 		}
 		else if (!room) {
-			if (line && line.text) p.append(el("p", { textContent: "Send this answer back to " + line.host + ". Keep this page open: you are connected as soon as they paste it." }), copy(line.text, "The answer"));
-			else p.append(el("p", { textContent: "Reading the invite…" }));
-			p.append(el("p", { className: "small", textContent: "If nothing happens within a minute after that, one of your networks doesn't allow a direct connection. Another network, such as a phone's hotspot, may help." }));
+			if (line && line.text) p.append(el("p", { textContent: tr("Send this answer back to {}. Keep this page open: you are connected as soon as they paste it.", line.host) }), copy(line.text, "The answer"));
+			else p.append(el("p", { textContent: tr("Reading the invite…") }));
+			p.append(el("p", { className: "small", textContent: tr("If nothing happens within a minute after that, one of your networks doesn't allow a direct connection. Another network, such as a phone's hotspot, may help.") }));
 		}
 		else {
 			const t = (l, i) => l[i], mine = room.seats[room.you];
-			p.append(el("p", { textContent: [Matches.find(m => m[0] === room.set.match)[1], t(choices.kinds, room.set.kind), t(choices.sizes, room.set.size), "climate: " + t(choices.climates, room.set.climate), "computers: " + Levels[room.set.level]].join(" · ") }));
+			p.append(el("p", { textContent: [tr(Matches.find(m => m[0] === room.set.match)[1]), t(choices.kinds, room.set.kind), t(choices.sizes, room.set.size), tr("climate: {}", t(choices.climates, room.set.climate)), tr("computers: {}", tr(Levels[room.set.level]))].join(" · ") }));
 			room.seats.forEach((s, i) => {
-				const side = room.set.match === 3 ? ((i < 2) === (room.you < 2) ? "Your side" : "Other side") : i === room.you ? "You" : "Opponent";
-				const row = el("div", { className: "seat" }, el("span", { className: "where", textContent: side }), el("b", { textContent: s ? s.name : "A computer" }));
-				if (s && i === room.you) row.append(choose("", nations(room.seats.filter((o, k) => o && k !== i).map(o => o.nation)), s.nation, v => { me.nation = v; line.send({ t: "pick", nation: v }); }, { ariaLabel: "Your nation", id: "mynation" }));
-				else if (s) row.append(el("span", { textContent: s.nation < 0 ? "Any nation" : choices.nations[s.nation] }));
+				const side = room.set.match === 3 ? ((i < 2) === (room.you < 2) ? tr("Your side") : tr("Other side")) : i === room.you ? tr("You") : tr("Opponent");
+				const row = el("div", { className: "seat" }, el("span", { className: "where", textContent: side }), el("b", { textContent: s ? s.name : tr("A computer") }));
+				if (s && i === room.you) row.append(choose("", nations(room.seats.filter((o, k) => o && k !== i).map(o => o.nation)), s.nation, v => { me.nation = v; line.send({ t: "pick", nation: v }); }, { ariaLabel: tr("Your nation"), id: "mynation" }));
+				else if (s) row.append(el("span", { textContent: s.nation < 0 ? tr("Any nation") : choices.nations[s.nation] }));
 				p.append(row);
 			});
-			p.append(el("p", { textContent: room.busy ? "The others are still in a match." : line.host + " starts the match." }));
+			p.append(el("p", { textContent: room.busy ? tr("The others are still in a match.") : tr("{} starts the match.", line.host) }));
 		}
 		if (role) p.append(el("div", { className: "line" }, button("Leave the group", () => { quit(); })));
 		if (typed && $("paste")) { $("paste").value = typed; if (at !== null) $("paste").focus(); }
@@ -352,9 +353,10 @@ const Together = (() => {
 		room = null; trouble = ""; draw();
 	}
 	function show() {
-		if (!choices) { choices = JSON.parse(Module.UTF8ToString(Module._web_choices())); try { me.name = tidy(localStorage.getItem("anvil.name")); } catch (e) {} }
+		choices = JSON.parse(Module.UTF8ToString(Module._web_choices()));		// each time, the language may have changed
+		if (!me.name) { try { me.name = tidy(localStorage.getItem("anvil.name")); } catch (e) {} }
 		Module._web_release(); if (!box.open) box.showModal(); draw();
-		if (!window.RTCPeerConnection || !window.CompressionStream || !crypto.subtle) say("This browser can't play with friends. A current Chrome, Edge or Firefox can.");
+		if (!window.RTCPeerConnection || !window.CompressionStream || !crypto.subtle) say(tr("This browser can't play with friends. A current Chrome, Edge or Firefox can."));
 	}
 	function hide() { if (box.open) box.close(); }
 	open.addEventListener("click", show);
@@ -374,7 +376,7 @@ const Together = (() => {
 			match.own = print;
 			if (role === "host") return begin();
 			if (match.leads) { match.went = true; return curtain(""); }
-			curtain("Waiting for the others…"); line.send({ t: "ready", p: print });
+			curtain(tr("Waiting for the others…")); line.send({ t: "ready", p: print });
 		},
 		print(n, p) {
 			if (!match) return;
