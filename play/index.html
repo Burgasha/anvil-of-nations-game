@@ -16,11 +16,27 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0c0f14; col
 #wait p { margin: 0; max-width: 560px; }
 #full { position: fixed; right: 8px; top: 84px; padding: 6px 12px; border: 1px solid #8a6a35; border-radius: 6px; background: #17202bcc; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
 #full:focus-visible { outline: 2px solid #ffcb68; }
+#friends { position: fixed; right: 8px; top: 124px; padding: 8px 14px; border: 2px solid #ffcb68; border-radius: 6px; background: #8a4b14; color: #fff3d6; font: inherit; font-weight: bold; font-size: 15px; cursor: pointer; }
+#meet { color-scheme: dark; width: min(720px, 94vw); max-height: 90vh; box-sizing: border-box; padding: 20px 24px; overflow: auto; border: 2px solid #8a6a35; border-radius: 10px; background: #17202b; color: #f2e8d1; }
+#meet::backdrop { background: #05070aaa; }
+#meet h2 { margin: 0 0 10px; color: #ffcb68; } #meet h3 { margin: 18px 0 0; font-size: 18px; } #meet p { margin: 6px 0; }
+#meet header { display: flex; justify-content: space-between; align-items: start; }
+#meet label { display: flex; flex-direction: column; font-size: 14px; }
+#meet button, #meet select, #meet input, #meet textarea { box-sizing: border-box; padding: 7px 10px; border: 1px solid #8a6a35; border-radius: 6px; background: #0c0f14; color: inherit; font: inherit; font-size: 15px; }
+#meet button { background: #2a3644; cursor: pointer; } #meet button.main { background: #a35a17; border-color: #ffcb68; font-weight: bold; } #meet button:disabled { opacity: .45; cursor: default; }
+#meet :focus-visible, #friends:focus-visible { outline: 2px solid #ffcb68; }
+#meet textarea { flex: 1; min-width: 0; resize: none; font-size: 12px; }
+#meet .line { display: flex; gap: 8px; align-items: center; margin: 8px 0; width: 100%; } #meet .end { justify-content: space-between; }
+#meet .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; margin-bottom: 10px; }
+#meet .seat { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; padding: 8px 0; border-top: 1px solid #ffffff22; } #meet .seat > button, #meet .seat > label { margin-left: auto; }
+#meet .where { width: 100%; font-size: 13px; color: #c9b68c; } #meet .small { font-size: 13px; color: #c9b68c; } #meet .trouble { padding: 8px 12px; border-radius: 6px; background: #6b1f16; }
 </style>
 </head>
 <body>
 <canvas id="game" tabindex="0" aria-label="Anvil of Nations"></canvas>
 <button id="full" hidden>Full screen</button>
+<button id="friends" hidden>Play with friends</button>
+<dialog id="meet" aria-labelledby="meettitle"><header><h2 id="meettitle">Play with friends</h2><button id="meetclose" type="button">Close</button></header><div id="meetbody"></div></dialog>
 <div id="wait"><h1>Anvil of Nations</h1><div id="track"><div id="bar"></div></div><p id="note" role="status">Loading…</p></div>
 <script>
 "use strict";
@@ -107,6 +123,7 @@ async function load() {
 	size();
 	Module.ccall("web_open", null, ["string"], [location.search]);
 	wait.style.display = "none"; full.hidden = false; canvas.focus();
+	Together.ready();
 }
 
 // ---------------------------------------------------------------- mouse and keyboard
@@ -124,7 +141,7 @@ const buttons = ["LeftMouseButton", "MiddleMouseButton", "RightMouseButton"];
 for (const [kind, down] of [["keydown", 1], ["keyup", 0]]) {
 	window.addEventListener(kind, e => {
 		const name = names[e.code] || (/^Key[A-Z]$/.test(e.code) ? e.code[3] : null);
-		if (!name || e.metaKey || e.target === full) return;
+		if (!name || e.metaKey || e.target === full || e.target.id === "friends" || Together.busy()) return;
 		e.preventDefault(); wake2();
 		if (!e.repeat) key(name, down);
 	});
@@ -149,6 +166,7 @@ full.addEventListener("click", async () => {
 });
 document.addEventListener("fullscreenchange", () => { full.hidden = !!document.fullscreenElement; });
 </script>
+<script src="together.js"></script>
 <script async src="game.js"></script>
 </body>
 </html>
