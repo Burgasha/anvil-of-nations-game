@@ -176,11 +176,11 @@ full.addEventListener("click", async () => {
 	else { await document.documentElement.requestFullscreen(); if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock().catch(() => {}); }
 	canvas.focus();
 });
-// The sharper look: finer twins of all models, fetched behind the game while it already runs. Not on low graphics.
+// The sharper look, fetched behind the game while it already runs: finer surfaces from medium on, finer shapes (the twins) only on high.
 // ?AnvilSharp=0 leaves it out, ?AnvilSharp=1 adds a button that shows the old and the new in the same game (F2)
 const Sharper = {
 	on: false, here: null, wanted: ["World"], line: Promise.resolve(), off: /[?&]AnvilSharp=0/.test(location.search),
-	want(name) { this.wanted.push(name); if (this.here) this.fetch(); },
+	want(name) { this.wanted.push(name); if (this.high) this.fetch(); }, high: false,
 	fetch() {	// one after the other, so the game goes on in between
 		for (const name of this.wanted.splice(0)) this.line = this.line.then(async () => {
 			const data = await pack("Fine" + name), at = Module._malloc(data.length + 1); Module.HEAPU8.set(data, at); Module.HEAPU8[at + data.length] = 0;
@@ -192,7 +192,9 @@ const Sharper = {
 		this.here = this.here || (async () => {
 			Module.fineLayers = await Promise.all(files.fine.map(n => image("art/fine/" + n + ".webp"))); Module._web_fine_art();
 		})();
-		await this.here; this.on = on; Module._web_sharp(on ? 1 : 0); await this.fetch(); await this.line;
+		await this.here; this.on = on; Module._web_sharp(on ? 1 : 0);
+		if (Module._web_level() > 1) { this.high = true; await this.fetch(); await this.line; }
+		else if (!this.look) this.look = setInterval(() => { if (Module._web_level() > 1) { clearInterval(this.look); this.high = true; this.fetch(); } }, 500);
 	},
 	start() {
 		if (this.off) return;
