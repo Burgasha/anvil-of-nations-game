@@ -16,6 +16,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #0c0f14; col
 #wait p { margin: 0; max-width: 560px; }
 #full { position: fixed; right: 8px; top: 84px; padding: 6px 12px; border: 1px solid #8a6a35; border-radius: 6px; background: #17202bcc; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
 #full:focus-visible { outline: 2px solid #ffcb68; }
+#sharper { position: fixed; right: 8px; bottom: 8px; padding: 8px 14px; border: 2px solid #ffcb68; border-radius: 6px; background: #17202bdd; color: #fff3d6; font: inherit; font-weight: bold; font-size: 15px; cursor: pointer; }
 #friends { position: fixed; right: 8px; top: 124px; padding: 8px 14px; border: 2px solid #ffcb68; border-radius: 6px; background: #8a4b14; color: #fff3d6; font: inherit; font-weight: bold; font-size: 15px; cursor: pointer; }
 #meet { color-scheme: dark; width: min(720px, 94vw); max-height: 90vh; box-sizing: border-box; padding: 20px 24px; overflow: auto; border: 2px solid #8a6a35; border-radius: 10px; background: #17202b; color: #f2e8d1; }
 #meet::backdrop { background: #05070aaa; }
@@ -94,14 +95,20 @@ var Module = {
 		pack(name).then(data => {
 			const at = Module._malloc(data.length + 1);
 			Module.HEAPU8.set(data, at); Module.HEAPU8[at + data.length] = 0;
-			Module.ccall("web_nation", null, ["string", "number", "number"], [name, at, data.length]); Module._free(at);
+			Module.ccall("web_nation", null, ["string", "number", "number"], [name, at, data.length]); Module._free(at); Sharper.want(name);
 		}).catch(e => fail(Tongue.say("Loading failed: {}", e.message)));
 	},
 	engineReady() { load().catch(e => fail(Tongue.say("Loading failed: {}", e.message))); },
 };
 
 // ---------------------------------------------------------------- loading
-async function get(path) { const r = await fetch(path); if (!r.ok) throw new Error(path + " is missing"); return r; }
+async function get(path) {	// a dropped connection gets two more chances
+	for (let i = 0; ; i++) {
+		try { const r = await fetch(path); if (r.ok) return r; if (r.status < 500 || i > 1) throw Object.assign(new Error(path + " is missing"), { final: true }); }
+		catch (e) { if (e.final || i > 1) throw e; }
+		await new Promise(r => setTimeout(r, 400 * (i + 1)));
+	}
+}
 async function image(path) { return createImageBitmap(await (await get(path)).blob(), { premultiplyAlpha: "none", colorSpaceConversion: "none" }); }
 
 async function pack(name) { return new Uint8Array(await new Response((await get("art/" + name + ".pack")).body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()); }
@@ -128,6 +135,7 @@ async function load() {
 	Module.ccall("web_open", null, ["string"], [location.search]);
 	wait.style.display = "none"; full.hidden = false; canvas.focus();
 	Together.ready();
+	Sharper.start();
 }
 
 // ---------------------------------------------------------------- mouse and keyboard
@@ -168,6 +176,36 @@ full.addEventListener("click", async () => {
 	else { await document.documentElement.requestFullscreen(); if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock().catch(() => {}); }
 	canvas.focus();
 });
+// The sharper look: finer twins of all models, fetched behind the game while it already runs. Not on low graphics.
+// ?AnvilSharp=0 leaves it out, ?AnvilSharp=1 adds a button that shows the old and the new in the same game (F2)
+const Sharper = {
+	on: false, here: null, wanted: ["World"], line: Promise.resolve(), off: /[?&]AnvilSharp=0/.test(location.search),
+	want(name) { this.wanted.push(name); if (this.here) this.fetch(); },
+	fetch() {	// one after the other, so the game goes on in between
+		for (const name of this.wanted.splice(0)) this.line = this.line.then(async () => {
+			const data = await pack("Fine" + name), at = Module._malloc(data.length + 1); Module.HEAPU8.set(data, at); Module.HEAPU8[at + data.length] = 0;
+			Module._web_sharpen(at, data.length); Module._free(at);
+		}).catch(e => console.warn("The sharper " + name + " did not arrive: " + e.message));
+		return this.line;
+	},
+	async set(on) {
+		this.here = this.here || (async () => {
+			Module.fineLayers = await Promise.all(files.fine.map(n => image("art/fine/" + n + ".webp"))); Module._web_fine_art();
+		})();
+		await this.here; this.on = on; Module._web_sharp(on ? 1 : 0); await this.fetch(); await this.line;
+	},
+	start() {
+		if (this.off) return;
+		if (/[?&]AnvilSharp/.test(location.search)) return this.button();
+		const look = setInterval(() => { if (Module._web_level() > 0) { clearInterval(look); this.set(true).catch(e => console.warn("No sharper look: " + e.message)); } }, 500);
+	},
+	button() {
+		const b = document.createElement("button"); b.id = "sharper"; const show = () => { b.textContent = Sharper.on ? "Look: sharper (F2)" : "Look: as before (F2)"; };
+		const flip = () => Sharper.set(!Sharper.on).then(show); b.addEventListener("click", () => { flip(); canvas.focus(); });
+		window.addEventListener("keydown", e => { if (e.code === "F2") { e.preventDefault(); flip(); } });
+		document.body.append(b); flip();
+	},
+};
 document.addEventListener("fullscreenchange", () => { full.hidden = !!document.fullscreenElement; });
 </script>
 <script src="together.js"></script>
